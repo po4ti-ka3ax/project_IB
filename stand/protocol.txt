@@ -1,0 +1,80 @@
+
+=== П0a Учебный сервис доступен внутри LAN (рабочая станция -> 10.10.10.30:8080)
+время: 2026-12-04 14:30:18 +05
+internal service OK
+
+=== П0b Веб-сервер слушает 80 локально в DMZ
+время: 2026-12-04 14:30:18 +05
+HTTP 301 -> https://portal.test/
+
+=== №5 Клиент -> https://portal.test ДО установки корня УЦ
+время: 2026-12-04 14:30:18 +05
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+HTTP 000, код проверки TLS=20
+Verify return code: 21 (unable to verify the first certificate)
+
+=== №1 Клиент -> https://portal.test ПОСЛЕ установки корня УЦ
+время: 2026-12-04 14:30:18 +05
+HTTP 200, код проверки TLS=0
+<h1>Учебный портал portal.test</h1>
+subject=C = KZ, O = OIB Lab, CN = portal.test
+issuer=C = KZ, O = OIB Lab, CN = OIB Lab Root CA
+Peer signature type: RSA-PSS
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Verify return code: 0 (ok)
+
+=== Доп. Обращение по IP вместо имени (имя не совпадает с SAN)
+время: 2026-12-04 14:30:18 +05
+curl: (60) SSL: no alternative certificate subject name matches target host name '172.16.10.10'
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+HTTP 000, код проверки TLS=1
+
+=== Доп. Рабочая станция LAN -> https://portal.test (R4)
+время: 2026-12-04 14:30:18 +05
+HTTP 200, код проверки TLS=0
+
+=== №2 Клиент -> веб-сервер TCP 80
+время: 2026-12-04 14:30:18 +05
+curl: (28) Failed to connect to portal.test port 80 after 3002 ms: Timeout was reached
+exit=28
+
+=== №3 Клиент -> работающий сервис LAN 10.10.10.30:8080
+время: 2026-12-04 14:30:21 +05
+curl: (28) Failed to connect to 10.10.10.30 port 8080 after 3002 ms: Timeout was reached
+exit=28
+
+=== №4 Веб-сервер DMZ -> тот же сервис LAN 10.10.10.30:8080
+время: 2026-12-04 14:30:24 +05
+curl: (28) Failed to connect to 10.10.10.30 port 8080 after 3003 ms: Timeout was reached
+exit=28
+
+=== Доп. Клиент -> DMZ на другой порт (22) — запрет по умолчанию
+время: 2026-12-04 14:30:27 +05
+curl: (28) Failed to connect to 172.16.10.10 port 22 after 3002 ms: Timeout was reached
+exit=28
+
+=== Журнал межсетевого экрана (journal ядра, первые записи каждой блокировки)
+время: 2026-12-04 14:30:30 +05
+[Fri Dec  4 14:30:18 2026] FW-DENY R2 ext->dmz http: IN=ext0 OUT=dmz0 MAC=2e:d5:22:e6:68:79:5a:07:95:71:11:2b:08:00 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=65230 DF PROTO=TCP SPT=59040 DPT=80 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:21 2026] FW-DENY R3 ext->lan: IN=ext0 OUT=lan0 MAC=2e:d5:22:e6:68:79:5a:07:95:71:11:2b:08:00 SRC=203.0.113.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=52746 DF PROTO=TCP SPT=55456 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:24 2026] FW-DENY R5 dmz->lan: IN=dmz0 OUT=lan0 MAC=5a:8a:f0:80:56:65:e6:79:20:3b:19:d1:08:00 SRC=172.16.10.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=27189 DF PROTO=TCP SPT=35620 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:27 2026] FW-DENY R0 default: IN=ext0 OUT=dmz0 MAC=2e:d5:22:e6:68:79:5a:07:95:71:11:2b:08:00 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=21707 DF PROTO=TCP SPT=60312 DPT=22 WINDOW=64240 RES=0x00 SYN URGP=0 
+
+=== Счётчики правил
+время: 2026-12-04 14:30:30 +05
+		ct state invalid counter packets 0 bytes 0 drop
+		iifname "ext0" oifname "dmz0" ip daddr 172.16.10.10 tcp dport 443 ct state new counter packets 6 bytes 360 accept comment "R1"
+		iifname "ext0" oifname "dmz0" ip daddr 172.16.10.10 tcp dport 80 ct state new counter packets 3 bytes 180 log prefix "FW-DENY R2 ext->dmz http: " drop comment "R2"
+		iifname "ext0" oifname "lan0" ct state new counter packets 3 bytes 180 log prefix "FW-DENY R3 ext->lan: " drop comment "R3"
+		iifname "lan0" oifname "dmz0" ip daddr 172.16.10.10 tcp dport 443 ct state new counter packets 1 bytes 60 accept comment "R4"
+		iifname "dmz0" oifname "lan0" ct state new counter packets 3 bytes 180 log prefix "FW-DENY R5 dmz->lan: " drop comment "R5"
+		counter packets 3 bytes 180 log prefix "FW-DENY R0 default: " level info drop comment "R0 default deny"

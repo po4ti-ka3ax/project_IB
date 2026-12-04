@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Отчёт: периметр и криптография</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: лабораторный отчёт, сдержанный и точный. IDEA: лабораторный журнал с вкладками-страницами.
+   PICTURE: схема стенда с цветом решения МЭ на каждой связи. COLOUR/TYPE: Lab poster — оксфордский синий, белые панели, маджента для результата; Red Hat.
+   LAYOUT: синяя шапка с навигацией по 8 страницам, одна страница на экран, таблицы в .stack/.scroll. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1d42);--ink:light-dark(#0b1f4b,#e6ebf7);--mut:light-dark(#4a5878,#a3b0cf);--line:light-dark(#d5dbea,#24345f);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#0b7a4b,#4fd69a);--no:light-dark(#c0123f,#ff6b8e);--code:light-dark(#f0f3fa,#0a1533)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h2{font-size:clamp(26px,3.4vw,40px)}h3{font-size:20px;margin-top:1.4em}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+p,li{max-width:72ch}code,pre{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:13.5px}code{overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;line-height:1.45;margin:0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--panel);font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}th{font-weight:700;background:var(--code)}
+.ok{color:var(--ok);font-weight:700;white-space:nowrap}.no{color:var(--no);font-weight:700;white-space:nowrap}
+.note{border-left:3px solid var(--acc);padding:8px 14px;background:var(--panel);margin:16px 0;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.copy{float:right;font:500 14px "Red Hat Text",sans-serif;min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;margin-bottom:6px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+header{background:var(--band);color:#fff;padding:22px max(5vw,16px) 0}
+header h1{font-size:clamp(24px,3vw,36px);margin:0 0 4px}header p{margin:0 0 14px;color:#c4cde6;font-size:15px}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto}
+nav a{flex:none;color:#c4cde6;text-decoration:none;padding:12px 11px;font-size:15px;border-radius:8px 8px 0 0;font-weight:500;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+section.page{display:none}section.page.on{display:block}
+</style>
+<header><div class="wrap"><h1>Защита сетевого периметра и методы криптографии</h1>
+<p>Основы информационной безопасности · командный проект · отчёт по стенду от 04.12.2026</p></div>
+<nav id="nav" aria-label="Страницы отчёта"></nav></header>
+
+<!-- 1 -->
+<section class="page band" id="stend" data-t="1. Стенд"><div class="wrap">
+<h2>Межсетевой экран решает, кто достучится; TLS — с кем говорим; подпись — чей это файл</h2>
+<p>Цель: организовать доступ к порталу <code>portal.test</code> и экспериментально показать, что сетевые и криптографические механизмы закрывают разные угрозы. Все 8 сценариев протокола дали ожидаемый результат.</p>
+<style>.fig{position:relative;min-height:360px;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:18px 0}.fig svg{position:absolute;inset:0;width:100%;height:100%}</style>
+<div class="fig"><svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Схема стенда">
+<defs><style>.n{fill:var(--code);stroke:var(--ink);stroke-width:1.5}.t{fill:var(--ink);font:700 15px 'Red Hat Display',sans-serif}.s{fill:var(--mut);font:13px 'Red Hat Mono',monospace}.zone{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:6 5}.z{fill:var(--mut);font:600 13px 'Red Hat Text',sans-serif}.a{stroke-width:3;fill:none}</style></defs>
+<rect class="zone" x="10" y="20" width="230" height="320" rx="12"/><text class="z" x="24" y="42">Внешняя сеть 203.0.113.0/24</text>
+<rect class="zone" x="700" y="20" width="250" height="140" rx="12"/><text class="z" x="714" y="42">DMZ 172.16.10.0/24</text>
+<rect class="zone" x="700" y="180" width="250" height="160" rx="12"/><text class="z" x="714" y="202">Внутренняя сеть 10.10.10.0/24</text>
+<rect class="n" x="30" y="140" width="190" height="70" rx="8"/><text class="t" x="44" y="168">Внешний клиент</text><text class="s" x="44" y="192">203.0.113.10</text>
+<rect x="370" y="110" width="200" height="130" rx="10" fill="var(--band)"/><text x="388" y="142" fill="#fff" style="font:700 16px 'Red Hat Display'">Межсетевой экран</text><text x="388" y="166" fill="#c4cde6" style="font:13px 'Red Hat Mono'">nftables, policy drop</text><text x="388" y="190" fill="#c4cde6" style="font:13px 'Red Hat Mono'">ext0 .113.1 · dmz0 .10.1</text><text x="388" y="212" fill="#c4cde6" style="font:13px 'Red Hat Mono'">lan0 10.10.10.1</text>
+<rect class="n" x="720" y="60" width="210" height="80" rx="8"/><text class="t" x="734" y="88">Веб-сервер portal.test</text><text class="s" x="734" y="112">172.16.10.10 · 443, 80</text>
+<rect class="n" x="720" y="220" width="210" height="50" rx="8"/><text class="t" x="734" y="242">Рабочая станция</text><text class="s" x="734" y="261">10.10.10.20</text>
+<rect class="n" x="720" y="280" width="210" height="50" rx="8"/><text class="t" x="734" y="302">Учебный сервис</text><text class="s" x="734" y="321">10.10.10.30:8080</text>
+<path class="a" d="M220 165 L370 140" stroke="var(--ok)"/><path class="a" d="M570 130 L720 95" stroke="var(--ok)"/>
+<text x="250" y="138" fill="var(--ok)" style="font:700 13px 'Red Hat Text'">443 разрешён</text>
+<path class="a" d="M220 190 L370 215" stroke="var(--no)" stroke-dasharray="7 5"/><text x="246" y="232" fill="var(--no)" style="font:700 13px 'Red Hat Text'">80 и LAN: запрет</text>
+<path class="a" d="M570 215 L720 245" stroke="var(--ok)"/><text x="590" y="258" fill="var(--ok)" style="font:700 13px 'Red Hat Text'">LAN→DMZ 443</text>
+<path class="a" d="M820 140 L820 220" stroke="var(--no)" stroke-dasharray="7 5"/><text x="828" y="175" fill="var(--no)" style="font:700 13px 'Red Hat Text'">DMZ→LAN: запрет</text>
+</svg></div>
+<div class="grid">
+<div class="card"><h3 style="margin-top:0">Реализация стенда</h3><p>Каждый узел — отдельное сетевое пространство имён Linux (ядро 6.18) со своим стеком TCP/IP, интерфейсами и маршрутами: <code>client</code>, <code>fw</code>, <code>web</code>, <code>ws</code>, <code>intsrv</code> и коммутатор <code>lansw</code> (мост). Узлы связаны парами veth. Это функциональный аналог четырёх ВМ VirtualBox/Hyper-V: правила nftables и журнал работают так же.</p></div>
+<div class="card"><h3 style="margin-top:0">Ответ на исследовательский вопрос</h3><p><b>МЭ</b> — доступность: какие сегменты и порты вообще достижимы. <b>TLS</b> — подлинность сервера, конфиденциальность и целостность данных в канале, пока идёт сеанс. <b>Электронная подпись</b> — целостность и происхождение самого файла, независимо от канала и времени.</p></div>
+</div></div></section>
+
+<!-- 2 -->
+<section class="page band" id="firewall" data-t="2. Межсетевой экран"><div class="wrap">
+<h2>Политика доступа: пять правил и запрет по умолчанию</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>№</th><th>Источник</th><th>Назначение</th><th>Сервис</th><th>Решение</th><th>Журнал</th></tr></thead><tbody>
+<tr><td>R1</td><td>Внешний клиент (ext0)</td><td>Веб-сервер DMZ 172.16.10.10</td><td>HTTPS, TCP 443</td><td class="ok">Разрешить</td><td>—</td></tr>
+<tr><td>R2</td><td>Внешний клиент</td><td>Веб-сервер DMZ</td><td>HTTP, TCP 80</td><td class="no">Запретить</td><td>FW-DENY R2</td></tr>
+<tr><td>R3</td><td>Внешний клиент</td><td>Внутренняя сеть (lan0)</td><td>Любые новые</td><td class="no">Запретить</td><td>FW-DENY R3</td></tr>
+<tr><td>R4</td><td>Рабочая станция (lan0)</td><td>Веб-сервер DMZ</td><td>HTTPS, TCP 443</td><td class="ok">Разрешить</td><td>—</td></tr>
+<tr><td>R5</td><td>Веб-сервер DMZ</td><td>Внутренняя сеть</td><td>Любые новые</td><td class="no">Запретить</td><td>FW-DENY R5</td></tr>
+<tr><td>R0</td><td>Остальные межсегментные</td><td>—</td><td>Новые соединения</td><td class="no">Запретить</td><td>FW-DENY R0</td></tr>
+<tr><td>—</td><td>Ответный трафик</td><td>—</td><td><code>ct state established,related</code></td><td class="ok">Пропустить</td><td>—</td></tr>
+</tbody></table></div>
+<p>Правила стоят до политики <code>drop</code> цепочки <code>forward</code>; запреты R2, R3, R5 записываются в журнал отдельными префиксами, чтобы каждую блокировку можно было отнести к правилу. Счётчики новых соединений после прогона: R1 = 6 (все TLS-обращения клиента), R4 = 1; у запретов R2, R3, R5, R0 — по 3 пакета: клиент дважды повторяет SYN до таймаута 3 с.</p>
+<h3>Журнал межсетевого экрана (первая запись каждой блокировки)</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Время</th><th>Правило</th><th>Источник</th><th>Назначение</th><th>Порт</th></tr></thead><tbody>
+<tr><td>14:30:18</td><td>R2 ext→dmz http</td><td>203.0.113.10</td><td>172.16.10.10</td><td>TCP 80</td></tr>
+<tr><td>14:30:21</td><td>R3 ext→lan</td><td>203.0.113.10</td><td>10.10.10.30</td><td>TCP 8080</td></tr>
+<tr><td>14:30:24</td><td>R5 dmz→lan</td><td>172.16.10.10</td><td>10.10.10.30</td><td>TCP 8080</td></tr>
+<tr><td>14:30:27</td><td>R0 default</td><td>203.0.113.10</td><td>172.16.10.10</td><td>TCP 22</td></tr>
+</tbody></table></div>
+<pre>[Fri Dec  4 14:30:18 2026] FW-DENY R2 ext-&gt;dmz http: IN=ext0 OUT=dmz0 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=65230 DF PROTO=TCP SPT=59040 DPT=80 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:21 2026] FW-DENY R3 ext-&gt;lan: IN=ext0 OUT=lan0 SRC=203.0.113.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=52746 DF PROTO=TCP SPT=55456 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:24 2026] FW-DENY R5 dmz-&gt;lan: IN=dmz0 OUT=lan0 SRC=172.16.10.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=27189 DF PROTO=TCP SPT=35620 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:27 2026] FW-DENY R0 default: IN=ext0 OUT=dmz0 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=21707 DF PROTO=TCP SPT=60312 DPT=22 WINDOW=64240 RES=0x00 SYN URGP=0 </pre>
+<h3>Конфигурация nftables</h3><button class="copy" data-c="nft">Копировать</button><pre id="nft">#!/usr/sbin/nft -f
+# Межсетевой экран стенда «Защита сетевого периметра»
+#   ext0 — внешняя сеть   203.0.113.0/24  (внешний клиент 203.0.113.10)
+#   dmz0 — DMZ            172.16.10.0/24  (веб-сервер portal.test 172.16.10.10)
+#   lan0 — внутренняя сеть 10.10.10.0/24   (рабочая станция .20, учебный сервис .30)
+flush ruleset
+
+define WEB = 172.16.10.10
+
+table inet filter {
+
+    # Трафик ЧЕРЕЗ межсетевой экран (между сегментами)
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # Ответный трафик разрешённых соединений
+        ct state established,related accept
+        ct state invalid counter drop
+
+        # R1  Внешний клиент -&gt; веб-сервер DMZ, HTTPS 443: разрешить
+        iifname &quot;ext0&quot; oifname &quot;dmz0&quot; ip daddr $WEB tcp dport 443 ct state new counter accept comment &quot;R1&quot;
+
+        # R2  Внешний клиент -&gt; веб-сервер DMZ, HTTP 80: запретить (с журналом)
+        iifname &quot;ext0&quot; oifname &quot;dmz0&quot; ip daddr $WEB tcp dport 80 ct state new counter \
+            log prefix &quot;FW-DENY R2 ext-&gt;dmz http: &quot; level warn drop comment &quot;R2&quot;
+
+        # R3  Внешний клиент -&gt; внутренняя сеть, любые новые: запретить (с журналом)
+        iifname &quot;ext0&quot; oifname &quot;lan0&quot; ct state new counter \
+            log prefix &quot;FW-DENY R3 ext-&gt;lan: &quot; level warn drop comment &quot;R3&quot;
+
+        # R4  Внутренняя рабочая станция -&gt; веб-сервер DMZ, HTTPS 443: разрешить
+        iifname &quot;lan0&quot; oifname &quot;dmz0&quot; ip daddr $WEB tcp dport 443 ct state new counter accept comment &quot;R4&quot;
+
+        # R5  Веб-сервер DMZ -&gt; внутренняя сеть, любые новые: запретить (с журналом)
+        iifname &quot;dmz0&quot; oifname &quot;lan0&quot; ct state new counter \
+            log prefix &quot;FW-DENY R5 dmz-&gt;lan: &quot; level warn drop comment &quot;R5&quot;
+
+        # R0  Остальные новые межсегментные соединения: запрет по умолчанию
+        counter log prefix &quot;FW-DENY R0 default: &quot; level info drop comment &quot;R0 default deny&quot;
+    }
+
+    # Трафик К самому межсетевому экрану: только служебный минимум
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif &quot;lo&quot; accept
+        ct state established,related accept
+        iifname &quot;lan0&quot; icmp type echo-request accept
+        counter log prefix &quot;FW-DENY input: &quot; level info drop
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}</pre>
+</div></section>
+
+<!-- 3 -->
+<section class="page band" id="tls" data-t="3. HTTPS и TLS"><div class="wrap">
+<h2>Сертификат portal.test признан только после доверия к учебному УЦ</h2>
+<div class="grid">
+<div class="card"><h3 style="margin-top:0">До установки корня УЦ</h3><pre>curl: (60) SSL certificate problem:
+  unable to get local issuer certificate
+HTTP 000, код проверки TLS=20
+openssl: Verify return code: 21
+  (unable to verify the first certificate)</pre></div>
+<div class="card"><h3 style="margin-top:0">После установки корня УЦ</h3><pre>HTTP 200, код проверки TLS=0
+subject=CN = portal.test
+issuer=CN = OIB Lab Root CA
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Peer signature type: RSA-PSS
+Verify return code: 0 (ok)</pre></div>
+</div>
+<div class="note">Дополнительно: обращение по адресу <code>https://172.16.10.10</code> при доверенном корне всё равно отклонено — <code>no alternative certificate subject name matches</code>. Подлинность сервера = цепочка до доверенного корня + совпадение имени с SAN.</div>
+<h3>Как проверка сертификата подтверждает подлинность сервера</h3>
+<ol><li>Сервер присылает сертификат: открытый ключ, имя <code>DNS:portal.test</code>, срок, назначение <code>serverAuth</code>, подпись УЦ.</li>
+<li>Клиент строит цепочку до корня в своём доверенном хранилище и проверяет подпись УЦ, срок и назначение. Без корня учебного УЦ цепочка обрывается — ошибка №5.</li>
+<li>Клиент сверяет имя, к которому обращался, с SAN.</li>
+<li>В рукопожатии TLS 1.3 сервер подписывает транскрипт закрытым ключом (CertificateVerify, здесь RSA-PSS). Значит, собеседник владеет ключом из сертификата, а не просто переслал чужой сертификат.</li></ol>
+<p><b>Свойства TLS для передаваемых данных:</b> конфиденциальность (AES-256-GCM), целостность и аутентичность каждой записи (тег AEAD), аутентификация сервера, прямая секретность за счёт эфемерного обмена ECDHE. TLS не защищает файл после окончания сеанса и не говорит, кто его автор.</p>
+<h3>Выпуск сертификата (pki/make_pki.sh)</h3><button class="copy" data-c="pki">Копировать</button><pre id="pki">#!/bin/sh
+# Учебный удостоверяющий центр и сертификат веб-сервера portal.test
+set -eu
+cd &quot;$(dirname &quot;$0&quot;)&quot;
+mkdir -p out &amp;&amp; cd out
+
+# 1. Корневой ключ и самоподписанный сертификат учебного УЦ
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out ca.key
+openssl req -x509 -new -key ca.key -sha256 -days 3650 -out ca.crt \
+  -subj &quot;/C=KZ/O=OIB Lab/CN=OIB Lab Root CA&quot; \
+  -addext &quot;basicConstraints=critical,CA:TRUE&quot; \
+  -addext &quot;keyUsage=critical,keyCertSign,cRLSign&quot; \
+  -addext &quot;subjectKeyIdentifier=hash&quot;
+
+# 2. Ключ и запрос на сертификат веб-сервера
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out portal.key
+openssl req -new -key portal.key -out portal.csr -subj &quot;/C=KZ/O=OIB Lab/CN=portal.test&quot;
+
+# 3. УЦ подписывает запрос: имя в SAN, назначение — только аутентификация сервера
+cat &gt; portal.ext &lt;&lt;EXT
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:portal.test
+authorityKeyIdentifier=keyid
+subjectKeyIdentifier=hash
+EXT
+openssl x509 -req -in portal.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days 397 -sha256 -extfile portal.ext -out portal.crt
+
+# 4. Самопроверка цепочки
+openssl verify -CAfile ca.crt -verify_hostname portal.test portal.crt
+chmod 600 ca.key portal.key</pre>
+<h3>Конфигурация Nginx для ВМ веб-сервера</h3><button class="copy" data-c="ngx">Копировать</button><pre id="ngx"># /etc/nginx/sites-available/portal.test  (веб-сервер в DMZ, 172.16.10.10)
+# Порт 80 оставлен открытым на самом сервере специально: так проверка №2
+# показывает, что блокирует именно межсетевой экран, а не отсутствие службы.
+server {
+    listen 80;
+    server_name portal.test;
+    return 301 https://portal.test$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name portal.test;
+
+    ssl_certificate     /etc/nginx/tls/portal.crt;   # выпущен учебным УЦ
+    ssl_certificate_key /etc/nginx/tls/portal.key;   # права 600, владелец root
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_tickets off;
+
+    add_header Strict-Transport-Security &quot;max-age=31536000&quot; always;
+    add_header X-Content-Type-Options nosniff always;
+
+    root /var/www/portal;
+    index index.html;
+}</pre>
+<p style="color:var(--mut);font-size:14px">На стенде портал обслуживал Python-сервер с тем же поведением (TLS 1.2+, 443 с сертификатом, 80 с редиректом): Nginx в среде выполнения не установлен. Сопоставление <code>portal.test → 172.16.10.10</code> сделано записью в <code>/etc/hosts</code> клиента, доверие — добавлением <code>ca.crt</code> в системное хранилище клиента.</p>
+</div></section>
+
+<!-- 4 -->
+<section class="page band" id="signature" data-t="4. Подпись на C#"><div class="wrap">
+<h2>SignTool: RSA-PSS с SHA-256 для отдельного файла подписи</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Операция</th><th>Входные данные</th><th>Результат</th><th>Код</th></tr></thead><tbody>
+<tr><td>Подписание</td><td>doc.txt + закрытый ключ автора</td><td>doc.txt.sig, 384 байта</td><td>0</td></tr>
+<tr><td>Проверка</td><td>doc.txt, подпись, открытый ключ автора</td><td class="ok">Подпись действительна</td><td>0</td></tr>
+<tr><td>После изменения</td><td>«1000» → «9000» (1 байт), та же подпись и ключ</td><td class="no">Недействительна</td><td>1</td></tr>
+<tr><td>Другой ключ</td><td>Исходные файл и подпись, другой открытый ключ</td><td class="no">Недействительна</td><td>1</td></tr>
+<tr><td>Доп.</td><td>Вместо открытого передан закрытый ключ</td><td>Отказ: проверяющему нужен только открытый</td><td>2</td></tr>
+</tbody></table></div>
+<div class="note">Результаты в таблице получены эталонной реализацией <code>sigtool_ref.py</code> с тем же интерфейсом и форматами (PKCS#8/SPKI PEM, PSS с MGF1-SHA-256 и солью 32 байта — как <code>RSASignaturePadding.Pss</code> в .NET). В среде отчёта нет .NET SDK, поэтому программу на C# перед защитой нужно собрать и прогнать скриптом <code>run_tests.ps1</code> / <code>run_tests.sh</code> и вставить её вывод в протокол.</div>
+<h3>Зачем подпись, если есть SHA-256</h3>
+<p>SHA-256 стойка ко второму прообразу: подобрать другой файл с тем же хешем практически невозможно. Поэтому если эталонное значение получено по <b>доверенному</b> каналу, совпадение хеша доказывает, что файл не изменён. Но хеш вычисляет кто угодно: злоумышленник, подменивший файл, подменит и хеш рядом с ним. Подпись связывает хеш с закрытым ключом автора: создать её без ключа нельзя, а проверить может любой, у кого есть открытый ключ. Так решаются две задачи — подтверждение происхождения (и неотказуемость) и возможность передавать файл и подпись по недоверенному каналу; доверенным должен быть только открытый ключ, один раз.</p>
+<h3>Program.cs</h3><button class="copy" data-c="cs">Копировать</button><pre id="cs">// SignTool — создание и проверка отдельной электронной подписи файла.
+// Алгоритм: RSA-PSS (MGF1-SHA-256, соль 32 байта) над SHA-256 содержимого файла.
+// Ключи: PEM (закрытый — PKCS#8, открытый — SubjectPublicKeyInfo). Подпись — двоичный файл.
+//
+//   SignTool keygen &lt;private.pem&gt; &lt;public.pem&gt; [bits]
+//   SignTool sign   &lt;file&gt; &lt;private.pem&gt; &lt;file.sig&gt;
+//   SignTool verify &lt;file&gt; &lt;file.sig&gt; &lt;trusted_public.pem&gt;
+//
+// Коды завершения: 0 — успех / подпись действительна, 1 — подпись НЕдействительна, 2 — ошибка.
+using System.Security.Cryptography;
+using System.Text;
+
+static class Program
+{
+    const int MinKeyBits = 2048;
+    static readonly HashAlgorithmName Hash = HashAlgorithmName.SHA256;
+    static readonly RSASignaturePadding Padding = RSASignaturePadding.Pss;
+
+    static int Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        try
+        {
+            return args switch
+            {
+                [&quot;keygen&quot;, var priv, var pub] =&gt; KeyGen(priv, pub, 3072),
+                [&quot;keygen&quot;, var priv, var pub, var bits] =&gt; KeyGen(priv, pub, int.Parse(bits)),
+                [&quot;sign&quot;, var file, var priv, var sig] =&gt; Sign(file, priv, sig),
+                [&quot;verify&quot;, var file, var sig, var pub] =&gt; Verify(file, sig, pub),
+                _ =&gt; Usage()
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                      or CryptographicException or ArgumentException or FormatException)
+        {
+            Console.Error.WriteLine($&quot;ОШИБКА: {ex.Message}&quot;);
+            return 2;
+        }
+    }
+
+    static int Usage()
+    {
+        Console.Error.WriteLine(&quot;&quot;&quot;
+            Использование:
+              SignTool keygen &lt;private.pem&gt; &lt;public.pem&gt; [bits=3072]
+              SignTool sign   &lt;file&gt; &lt;private.pem&gt; &lt;file.sig&gt;
+              SignTool verify &lt;file&gt; &lt;file.sig&gt; &lt;trusted_public.pem&gt;
+            &quot;&quot;&quot;);
+        return 2;
+    }
+
+    static int KeyGen(string privPath, string pubPath, int bits)
+    {
+        if (bits &lt; MinKeyBits) throw new ArgumentException($&quot;длина ключа должна быть не меньше {MinKeyBits} бит&quot;);
+        using RSA rsa = RSA.Create(bits);
+        File.WriteAllText(privPath, rsa.ExportPkcs8PrivateKeyPem());
+        File.WriteAllText(pubPath, rsa.ExportSubjectPublicKeyInfoPem());
+        Console.WriteLine($&quot;Ключевая пара RSA-{bits} создана.&quot;);
+        Console.WriteLine($&quot;  закрытый ключ (хранить у автора): {privPath}&quot;);
+        Console.WriteLine($&quot;  открытый ключ (передать по доверенному каналу): {pubPath}&quot;);
+        Console.WriteLine($&quot;  отпечаток открытого ключа SHA-256: {Fingerprint(rsa)}&quot;);
+        return 0;
+    }
+
+    static int Sign(string filePath, string privPath, string sigPath)
+    {
+        using RSA rsa = LoadKey(privPath, requirePrivate: true);
+        byte[] signature;
+        using (FileStream data = File.OpenRead(filePath))
+            signature = rsa.SignData(data, Hash, Padding);
+        File.WriteAllBytes(sigPath, signature);
+
+        Console.WriteLine($&quot;Файл:            {filePath}&quot;);
+        Console.WriteLine($&quot;SHA-256 файла:   {FileHash(filePath)}&quot;);
+        Console.WriteLine($&quot;Ключ автора:     {Fingerprint(rsa)}&quot;);
+        Console.WriteLine($&quot;Подпись записана: {sigPath} ({signature.Length} байт)&quot;);
+        return 0;
+    }
+
+    static int Verify(string filePath, string sigPath, string pubPath)
+    {
+        using RSA rsa = LoadKey(pubPath, requirePrivate: false);
+        byte[] signature = File.ReadAllBytes(sigPath);
+
+        bool valid;
+        using (FileStream data = File.OpenRead(filePath))
+            valid = signature.Length == rsa.KeySize / 8 &amp;&amp; rsa.VerifyData(data, signature, Hash, Padding);
+
+        Console.WriteLine($&quot;Файл:            {filePath}&quot;);
+        Console.WriteLine($&quot;SHA-256 файла:   {FileHash(filePath)}&quot;);
+        Console.WriteLine($&quot;Подпись:         {sigPath} ({signature.Length} байт)&quot;);
+        Console.WriteLine($&quot;Открытый ключ:   {Fingerprint(rsa)}&quot;);
+        Console.WriteLine(valid
+            ? &quot;РЕЗУЛЬТАТ: подпись ДЕЙСТВИТЕЛЬНА — файл не изменён и подписан владельцем закрытого ключа.&quot;
+            : &quot;РЕЗУЛЬТАТ: подпись НЕДЕЙСТВИТЕЛЬНА — файл изменён, подпись повреждена или ключ не тот.&quot;);
+        return valid ? 0 : 1;
+    }
+
+    static RSA LoadKey(string path, bool requirePrivate)
+    {
+        string pem = File.ReadAllText(path);
+        bool hasPrivate = pem.Contains(&quot;PRIVATE KEY&quot;, StringComparison.Ordinal);
+        if (requirePrivate &amp;&amp; !hasPrivate)
+            throw new ArgumentException($&quot;{path}: для подписания нужен закрытый ключ&quot;);
+        if (!requirePrivate &amp;&amp; hasPrivate)
+            throw new ArgumentException($&quot;{path}: проверяющей стороне передаётся только открытый ключ, а не закрытый&quot;);
+
+        RSA rsa = RSA.Create();
+        rsa.ImportFromPem(pem);
+        int bits = rsa.KeySize;
+        if (bits &lt; MinKeyBits)
+        {
+            rsa.Dispose();
+            throw new ArgumentException($&quot;{path}: ключ RSA-{bits} слишком короткий&quot;);
+        }
+        return rsa;
+    }
+
+    static string FileHash(string path)
+    {
+        using FileStream s = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant();
+    }
+
+    // Отпечаток = SHA-256 от DER-кодировки открытого ключа; сверяется с автором по доверенному каналу.
+    static string Fingerprint(RSA rsa) =&gt;
+        Convert.ToHexString(SHA256.HashData(rsa.ExportSubjectPublicKeyInfo())).ToLowerInvariant();
+}</pre>
+<h3>Вывод эталонной реализации</h3><pre>Ключевая пара RSA-3072 создана, отпечаток открытого ключа: 1bfb35a1d4f7a06ad2b71e1f24622d353f4aa35ca9fcc2c3dfe867735b28124e
+Ключевая пара RSA-3072 создана, отпечаток открытого ключа: 7bf9ca1641ba6a24f4078f724bac6e34048e97e19cc964d83d18ca453351ab30
+--- Подписание
+SHA-256 файла: 8216a388a047aba34108d21c2435bc581c1579b719bea86ab3936b1fcbec1b01
+Подпись записана: doc.txt.sig (384 байт)
+--- №6 исходный файл, исходная подпись, доверенный ключ
+SHA-256 файла: 8216a388a047aba34108d21c2435bc581c1579b719bea86ab3936b1fcbec1b01
+Открытый ключ: 1bfb35a1d4f7a06ad2b71e1f24622d353f4aa35ca9fcc2c3dfe867735b28124e
+РЕЗУЛЬТАТ: подпись ДЕЙСТВИТЕЛЬНА
+код=0
+отличающихся байт: 1
+--- №7 изменён один символ
+SHA-256 файла: 90667bcff45f867a8a08470c8fb64ef5b95dac30f0801726c7e0823670decc98
+Открытый ключ: 1bfb35a1d4f7a06ad2b71e1f24622d353f4aa35ca9fcc2c3dfe867735b28124e
+РЕЗУЛЬТАТ: подпись НЕДЕЙСТВИТЕЛЬНА
+код=1
+--- №8 другой открытый ключ
+SHA-256 файла: 8216a388a047aba34108d21c2435bc581c1579b719bea86ab3936b1fcbec1b01
+Открытый ключ: 7bf9ca1641ba6a24f4078f724bac6e34048e97e19cc964d83d18ca453351ab30
+РЕЗУЛЬТАТ: подпись НЕДЕЙСТВИТЕЛЬНА
+код=1
+--- Доп.: закрытый ключ вместо открытого
+ОШИБКА: проверяющей стороне нужен только открытый ключ
+код=2</pre>
+</div></section>
+
+<!-- 5 -->
+<section class="page band" id="crypto" data-t="5. Криптография"><div class="wrap">
+<h2>Гибридная схема AES-GCM + RSA-OAEP: 10 из 10 проверок</h2>
+<p>Повторный запуск <code>crypto_perimeter.py</code> (Python 3.13, cryptography 50.0.1 — ветка 50.0, совместимая с указанной 50.0.0) подтвердил все проверки и размеры из методички.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Метод</th><th>Что даёт</th><th>Проверка на стенде</th><th>Итог</th></tr></thead><tbody>
+<tr><td>RSA-OAEP SHA-256</td><td>Доставка одноразового ключа AES</td><td>Ключ восстановлен закрытым ключом получателя</td><td class="ok">OK</td></tr>
+<tr><td>AES-256-GCM</td><td>Конфиденциальность + целостность, включая AAD</td><td>Отчёт восстановлен; 1 бит шифртекста и подмена gateway-01→02 дают InvalidTag</td><td class="ok">OK ×3</td></tr>
+<tr><td>SHA-256</td><td>Целостность при доверенном эталоне</td><td>Вектор «abc» совпал; allowed→denied меняет хеш</td><td class="ok">OK ×2</td></tr>
+<tr><td>HMAC-SHA-256</td><td>Целостность и подлинность при общем секрете</td><td>Исходное принято, изменённое отклонено</td><td class="ok">OK ×2</td></tr>
+<tr><td>RSA-PSS SHA-256</td><td>Происхождение и целостность, проверка открытым ключом</td><td>Подпись подтверждена; изменённый отчёт — InvalidSignature</td><td class="ok">OK ×2</td></tr>
+</tbody></table></div>
+<style>.bars{display:grid;gap:8px;margin:18px 0}.bar{display:grid;grid-template-columns:12em 1fr 4.5em;gap:10px;align-items:center}.bar i{display:block;height:18px;background:var(--band);border-radius:3px}.bar b{text-align:right;font-variant-numeric:tabular-nums}@media(max-width:600px){.bar{grid-template-columns:8em 1fr 4em;font-size:14px}}</style>
+<h3>Размеры, байт</h3>
+<div class="bars">
+<div class="bar"><span>Отчёт</span><i style="width:6.8%"></i><b>26</b></div>
+<div class="bar"><span>Nonce</span><i style="width:3.1%"></i><b>12</b></div>
+<div class="bar"><span>Шифртекст + тег</span><i style="width:10.9%;background:var(--acc)"></i><b>42</b></div>
+<div class="bar"><span>Ключ AES в RSA-OAEP</span><i style="width:100%"></i><b>384</b></div>
+<div class="bar"><span>Подпись RSA-PSS</span><i style="width:100%"></i><b>384</b></div></div>
+<p>Шифртекст длиннее отчёта ровно на 16 байт тега GCM. Обёртка ключа и подпись по 384 байта — это размер модуля RSA-3072, не зависящий от длины отчёта: накладные расходы гибридной схемы постоянны.</p>
+<pre>Python 3.13.18 cryptography 50.0.1
+OK  RSA-OAEP: ключ восстановлен
+OK  AES-GCM: отчёт восстановлен
+OK  AES-GCM: изменённый шифртекст отклонён
+OK  AES-GCM: изменённый источник отклонён
+OK  SHA-256: контрольный вектор
+OK  SHA-256: изменение обнаружено
+OK  HMAC: исходное сообщение принято
+OK  HMAC: изменённое сообщение отклонено
+OK  RSA-PSS: подпись подтверждена
+OK  RSA-PSS: изменённый отчёт отклонён
+Размеры, байт: отчёт=26, nonce=12, шифртекст с тегом=42, ключ RSA-OAEP=384, подпись=384</pre>
+<p style="color:var(--mut);font-size:14px">В исходном тексте методички в код попали обрывки сносок («csrc.nist.gov», «Cryptography 51.0.0-dev1 documentation»); в архиве — очищенный, отформатированный <code>crypto_perimeter.py</code>.</p>
+</div></section>
+
+<!-- 6 -->
+<section class="page band" id="protocol" data-t="6. Протокол проверок"><div class="wrap">
+<h2>Протокол: все 8 сценариев совпали с ожидаемыми</h2>
+<p>Предварительно: учебный сервис 10.10.10.30:8080 доступен с рабочей станции из того же сегмента (ответ «internal service OK»), а веб-сервер слушает порт 80 локально (301 → https). Значит, блокировки ниже — работа межсетевого экрана, а не выключенные службы.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>№</th><th>Сценарий</th><th>Ожидаемый</th><th>Фактический результат</th><th>Подтверждение</th></tr></thead><tbody>
+<tr><td>1</td><td>Клиент открывает https://portal.test после установки корня</td><td>Без предупреждения</td><td class="ok">HTTP 200, TLS 1.3, проверка 0 (ok)</td><td>Вывод curl / openssl s_client, 14:30:18</td></tr>
+<tr><td>2</td><td>Клиент → веб-сервер TCP 80</td><td>Блокируется</td><td class="no">Таймаут 3 с, curl код 28</td><td>FW-DENY R2, 14:30:18, 172.16.10.10:80</td></tr>
+<tr><td>3</td><td>Клиент → работающий сервис LAN</td><td>Блокируется</td><td class="no">Таймаут, код 28</td><td>FW-DENY R3, 14:30:21, 10.10.10.30:8080</td></tr>
+<tr><td>4</td><td>Веб-сервер DMZ → тот же сервис</td><td>Блокируется</td><td class="no">Таймаут, код 28</td><td>FW-DENY R5, 14:30:24, 10.10.10.30:8080</td></tr>
+<tr><td>5</td><td>Клиент до установки корня УЦ</td><td>Ошибка проверки</td><td class="no">curl (60) unable to get local issuer certificate</td><td>Сообщение клиента, 14:30:18</td></tr>
+<tr><td>6</td><td>Исходный файл, подпись, доверенный ключ</td><td>Действительна</td><td class="ok">Действительна, код 0</td><td>Вывод программы*</td></tr>
+<tr><td>7</td><td>Изменённый файл, исходная подпись</td><td>Недействительна</td><td class="no">Недействительна, код 1</td><td>Вывод программы*</td></tr>
+<tr><td>8</td><td>Исходный файл, другой открытый ключ</td><td>Недействительна</td><td class="no">Недействительна, код 1</td><td>Вывод программы*</td></tr>
+</tbody></table></div>
+<p style="color:var(--mut);font-size:14px">* Строки 6–8 — эталонная реализация с теми же форматами; замените вывод на вывод собранного SignTool. Доп. проверки: R4 (рабочая станция → portal.test:443) — HTTP 200; обращение по IP — отказ из-за несовпадения имени; клиент → DMZ:22 — запрет по умолчанию R0.</p>
+<h3>Полный вывод tests.sh</h3><pre>
+=== П0a Учебный сервис доступен внутри LAN (рабочая станция -&gt; 10.10.10.30:8080)
+время: 2026-12-04 14:30:18 +05
+internal service OK
+
+=== П0b Веб-сервер слушает 80 локально в DMZ
+время: 2026-12-04 14:30:18 +05
+HTTP 301 -&gt; https://portal.test/
+
+=== №5 Клиент -&gt; https://portal.test ДО установки корня УЦ
+время: 2026-12-04 14:30:18 +05
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+HTTP 000, код проверки TLS=20
+Verify return code: 21 (unable to verify the first certificate)
+
+=== №1 Клиент -&gt; https://portal.test ПОСЛЕ установки корня УЦ
+время: 2026-12-04 14:30:18 +05
+HTTP 200, код проверки TLS=0
+&lt;h1&gt;Учебный портал portal.test&lt;/h1&gt;
+subject=C = KZ, O = OIB Lab, CN = portal.test
+issuer=C = KZ, O = OIB Lab, CN = OIB Lab Root CA
+Peer signature type: RSA-PSS
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Verify return code: 0 (ok)
+
+=== Доп. Обращение по IP вместо имени (имя не совпадает с SAN)
+время: 2026-12-04 14:30:18 +05
+curl: (60) SSL: no alternative certificate subject name matches target host name &#x27;172.16.10.10&#x27;
+More details here: https://curl.se/docs/sslcerts.html
+
+curl failed to verify the legitimacy of the server and therefore could not
+establish a secure connection to it. To learn more about this situation and
+how to fix it, please visit the web page mentioned above.
+HTTP 000, код проверки TLS=1
+
+=== Доп. Рабочая станция LAN -&gt; https://portal.test (R4)
+время: 2026-12-04 14:30:18 +05
+HTTP 200, код проверки TLS=0
+
+=== №2 Клиент -&gt; веб-сервер TCP 80
+время: 2026-12-04 14:30:18 +05
+curl: (28) Failed to connect to portal.test port 80 after 3002 ms: Timeout was reached
+exit=28
+
+=== №3 Клиент -&gt; работающий сервис LAN 10.10.10.30:8080
+время: 2026-12-04 14:30:21 +05
+curl: (28) Failed to connect to 10.10.10.30 port 8080 after 3002 ms: Timeout was reached
+exit=28
+
+=== №4 Веб-сервер DMZ -&gt; тот же сервис LAN 10.10.10.30:8080
+время: 2026-12-04 14:30:24 +05
+curl: (28) Failed to connect to 10.10.10.30 port 8080 after 3003 ms: Timeout was reached
+exit=28
+
+=== Доп. Клиент -&gt; DMZ на другой порт (22) — запрет по умолчанию
+время: 2026-12-04 14:30:27 +05
+curl: (28) Failed to connect to 172.16.10.10 port 22 after 3002 ms: Timeout was reached
+exit=28
+
+=== Журнал межсетевого экрана (journal ядра, первые записи каждой блокировки)
+время: 2026-12-04 14:30:30 +05
+[Fri Dec  4 14:30:18 2026] FW-DENY R2 ext-&gt;dmz http: IN=ext0 OUT=dmz0 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=65230 DF PROTO=TCP SPT=59040 DPT=80 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:21 2026] FW-DENY R3 ext-&gt;lan: IN=ext0 OUT=lan0 SRC=203.0.113.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=52746 DF PROTO=TCP SPT=55456 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:24 2026] FW-DENY R5 dmz-&gt;lan: IN=dmz0 OUT=lan0 SRC=172.16.10.10 DST=10.10.10.30 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=27189 DF PROTO=TCP SPT=35620 DPT=8080 WINDOW=64240 RES=0x00 SYN URGP=0 
+[Fri Dec  4 14:30:27 2026] FW-DENY R0 default: IN=ext0 OUT=dmz0 SRC=203.0.113.10 DST=172.16.10.10 LEN=60 TOS=0x00 PREC=0x00 TTL=63 ID=21707 DF PROTO=TCP SPT=60312 DPT=22 WINDOW=64240 RES=0x00 SYN URGP=0 
+
+=== Счётчики правил
+время: 2026-12-04 14:30:30 +05
+		ct state invalid counter packets 0 bytes 0 drop
+		iifname &quot;ext0&quot; oifname &quot;dmz0&quot; ip daddr 172.16.10.10 tcp dport 443 ct state new counter packets 6 bytes 360 accept comment &quot;R1&quot;
+		iifname &quot;ext0&quot; oifname &quot;dmz0&quot; ip daddr 172.16.10.10 tcp dport 80 ct state new counter packets 3 bytes 180 log prefix &quot;FW-DENY R2 ext-&gt;dmz http: &quot; drop comment &quot;R2&quot;
+		iifname &quot;ext0&quot; oifname &quot;lan0&quot; ct state new counter packets 3 bytes 180 log prefix &quot;FW-DENY R3 ext-&gt;lan: &quot; drop comment &quot;R3&quot;
+		iifname &quot;lan0&quot; oifname &quot;dmz0&quot; ip daddr 172.16.10.10 tcp dport 443 ct state new counter packets 1 bytes 60 accept comment &quot;R4&quot;
+		iifname &quot;dmz0&quot; oifname &quot;lan0&quot; ct state new counter packets 3 bytes 180 log prefix &quot;FW-DENY R5 dmz-&gt;lan: &quot; drop comment &quot;R5&quot;
+		counter packets 3 bytes 180 log prefix &quot;FW-DENY R0 default: &quot; level info drop comment &quot;R0 default deny&quot;</pre>
+</div></section>
+
+<!-- 7 -->
+<section class="page band" id="run" data-t="7. Запуск"><div class="wrap">
+<h2>Инструкция запуска</h2>
+<div class="grid">
+<div class="card"><h3 style="margin-top:0">Стенд на одной машине Linux (как в отчёте)</h3><pre>sudo ./pki/make_pki.sh      # УЦ и сертификат
+sudo ./stand/up.sh          # 6 netns, nftables, службы
+sudo ./stand/tests.sh | tee protocol.txt
+sudo ./stand/down.sh        # разобрать стенд</pre><p>Нужны nft, openssl, curl, python3, util-linux (unshare, nsenter). <code>stand/nl.py</code> заменяет iproute2, если его нет.</p></div>
+<div class="card"><h3 style="margin-top:0">Стенд на ВМ (VirtualBox / Hyper-V)</h3><ol><li>4 ВМ: клиент, МЭ (Debian, 3 сетевых адаптера во внутренних сетях ext/dmz/lan), веб-сервер, рабочая станция; учебный сервис — на рабочей станции или 5-й ВМ.</li><li>Адреса и шлюзы — как на схеме; на МЭ <code>net.ipv4.ip_forward=1</code>; имена интерфейсов в nftables.conf заменить на реальные.</li><li><code>nft -f nftables.conf</code>, журнал: <code>journalctl -k | grep FW-DENY</code>.</li><li>На веб-сервере: Nginx + portal.test.conf, ключ и сертификат из pki/out.</li><li>На клиенте: строка <code>172.16.10.10 portal.test</code> в hosts; ca.crt — в «Доверенные корневые центры» (Windows) или <code>update-ca-certificates</code> (Linux).</li></ol></div>
+<div class="card"><h3 style="margin-top:0">Программа на C#</h3><pre>cd SignTool
+dotnet run -- keygen author.key author.pub
+dotnet run -- sign doc.txt author.key doc.txt.sig
+dotnet run -- verify doc.txt doc.txt.sig author.pub
+./run_tests.sh     # или .\run_tests.ps1</pre><p>.NET 8 SDK. Коды выхода: 0 — действительна, 1 — недействительна, 2 — ошибка.</p></div>
+<div class="card"><h3 style="margin-top:0">Методы криптографии</h3><pre>python -m pip install cryptography==50.0.0
+python crypto/crypto_perimeter.py</pre></div>
+</div></div></section>
+
+<!-- 8 -->
+<section class="page band" id="conclusion" data-t="8. Заключение"><div class="wrap">
+<h2>Заключение</h2>
+<div class="grid">
+<div class="card"><h3 style="margin-top:0">Какие соединения заблокированы</h3><ul><li>Внешний клиент → веб-сервер, TCP 80 (R2).</li><li>Внешний клиент → учебный сервис LAN 10.10.10.30:8080 (R3).</li><li>Веб-сервер DMZ → тот же сервис (R5).</li><li>Внешний клиент → DMZ, TCP 22 (запрет по умолчанию R0).</li></ul><p>Каждая блокировка подтверждена записью журнала со временем, адресом и портом назначения.</p></div>
+<div class="card"><h3 style="margin-top:0">Как подтверждена подлинность веб-сервера</h3><p>Сертификат portal.test выпущен учебным УЦ. Клиент принял его только после добавления корня УЦ в доверенное хранилище (код проверки 20 → 0), только для имени из SAN (по IP — отказ), и сервер доказал владение ключом подписью рукопожатия TLS 1.3.</p></div>
+<div class="card"><h3 style="margin-top:0">Когда проверка подписи завершилась ошибкой</h3><p>При изменении одного символа документа (1000 → 9000) и при проверке исходной подписи чужим открытым ключом. Исходный документ с ключом автора — подпись действительна.</p></div>
+</div>
+<h3>Вопросы для защиты</h3>
+<style>details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:8px 0}summary{cursor:pointer;font-weight:700;min-height:28px}</style>
+<details open><summary>1. Почему «разрешить TCP 443» не подтверждает подлинность веб-сервера?</summary><p>Правило смотрит на адреса и порт, а не на то, кто отвечает. Любой процесс на 172.16.10.10:443 — подменённый или скомпрометированный — пройдёт через это правило, а при подмене DNS/hosts клиент может уйти и вовсе на другой адрес. Подлинность устанавливает только TLS: цепочка до доверенного корня, совпадение имени и доказательство владения закрытым ключом. На стенде правило R1 пропускало и обращение по IP, но клиент его отклонил.</p></details>
+<details><summary>2. Зачем проверять запрет DMZ → LAN, если веб-сервер защищён HTTPS?</summary><p>HTTPS защищает канал клиент–сервер, а не сам сервер. Публичный сервер — наиболее вероятная точка взлома (уязвимость в приложении, Nginx, CMS). Если он взломан, запрет R5 не даёт атакующему использовать его как плацдарм во внутреннюю сеть. Проверка №4 показывает, что эта граница действительно работает.</p></details>
+<details><summary>3. Почему подпись файла остаётся действительной после завершения HTTPS-сеанса?</summary><p>Защита TLS существует только во время сеанса: ключи сеанса эфемерны, после получения файл лежит на диске без защиты. Подпись вычислена над содержимым файла закрытым ключом автора и хранится вместе с ним; проверить её можно в любой момент, при любом способе доставки, пока у проверяющего есть доверенный открытый ключ.</p></details>
+<details><summary>4. Что если получатель примет подменённый открытый ключ за доверенный?</summary><p>Злоумышленник подпишет изменённый документ своим закрытым ключом и передаст свой открытый ключ — проверка покажет «подпись действительна». Математика подписи сработает правильно, но подтвердит не того автора. Поэтому открытый ключ получают по доверенному каналу или в сертификате доверенного УЦ, а его отпечаток (программа выводит SHA-256 ключа) сверяют с автором отдельно.</p></details>
+</div></section>
+
+<script>{
+const pages=[...document.querySelectorAll('section.page')],nav=document.getElementById('nav');
+nav.innerHTML=pages.map(p=>`<a href="#${p.id}">${p.dataset.t}</a>`).join('');
+const show=()=>{const id=pages.some(p=>'#'+p.id===location.hash)?location.hash.slice(1):pages[0].id;
+ pages.forEach(p=>p.classList.toggle('on',p.id===id));
+ nav.querySelectorAll('a').forEach(a=>{const on=a.getAttribute('href')==='#'+id;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on)a.scrollIntoView({block:'nearest',inline:'nearest'})});};
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});show();
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.c).textContent);b.textContent='Скопировано'}catch(e){b.textContent='Выделите текст вручную'}setTimeout(()=>b.textContent='Копировать',1800)}));
+}</script></body></html>
